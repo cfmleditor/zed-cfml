@@ -12,15 +12,15 @@ languages = ["CFML (Tag)", "CFML (Script)", "CFML (Query)"]
 
 [grammars.cfml]
 repository = "https://github.com/cfmleditor/tree-sitter-cfml"
-rev = "455a4420b804570eaee1c14aee4324c49901d105"
+rev = "0e5d3c34a9219d5a4cad466f83aa3ca3cc3f0a70"
 path = "./cfml"
 
 [grammars.cfscript]
 repository = "https://github.com/cfmleditor/tree-sitter-cfml"
-rev = "455a4420b804570eaee1c14aee4324c49901d105"
+rev = "0e5d3c34a9219d5a4cad466f83aa3ca3cc3f0a70"
 path = "./cfscript"
 
 [grammars.cfquery]
 repository = "https://github.com/cfmleditor/tree-sitter-cfml"
-rev = "455a4420b804570eaee1c14aee4324c49901d105"
+rev = "0e5d3c34a9219d5a4cad466f83aa3ca3cc3f0a70"
 path = "./cfquery"
