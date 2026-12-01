@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.36]
+
+### Changed
+
+- Update `tree-sitter-cfml` grammar and queries to v0.26.46 (10–13% smaller parse tables, 55–80% fewer large-state GLR conflicts, ~20–26% faster `cfml`/`cfquery` parsing).
+- Update `Cargo.lock` dependencies.
+
 ## [0.2.35]
 
 ### Changed
