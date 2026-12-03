@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.37]
+
+### Changed
+
+- Update `tree-sitter-cfml` grammar to v0.26.47 (`<cfinput>` and 14 other CFML tags are now void tags; `cfquery` scanner refuses undeclared external tokens).
+
 ## [0.2.36]
 
 ### Changed
