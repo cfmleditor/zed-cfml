@@ -1,6 +1,7 @@
 name = "CFML (Tag)"
 grammar = "cfml"
 path_suffixes = ["cfm","cfc","cfml"]
+debuggers = ["CFML"]
 autoclose_before = ";:.,=}])>"
 block_comment = ["<!--- ", " --->"]
 brackets = [

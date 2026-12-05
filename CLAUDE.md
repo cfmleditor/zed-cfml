@@ -174,6 +174,17 @@ before the bare `"/"` in the operator list, accepting the overlap. `cfscript` mi
 this exactly. If you change the resolution strategy, change both files together rather
 than letting them drift.
 
+## The debug adapter
+
+`[debug_adapters.CFML]` in `extension.toml` registers it; its schema is
+`debug_adapter_schemas/CFML.json`; `languages/cfml` and `languages/cfscript` list it under
+`debuggers`. `get_dap_binary` in `src/lib.rs` runs the same clif binary the language server
+uses (`binary_path`, with no server id to report progress to) as `clif debug --dap` over
+stdio, with the worktree as its cwd so `.clif.json`'s `cfmlEngine` applies. It is
+attach-only: `dap_request_kind` says attach and `dap_config_to_scenario` refuses launch.
+The adapter name `CFML` is what users write as `"adapter"` in `.zed/debug.json`, so do not
+rename it without a CHANGELOG entry. The adapter itself is in the clif repo (`internal/cfdap`).
+
 ## Common commands
 
 ```bash

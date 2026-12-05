@@ -2,6 +2,34 @@
 
 CFML language support for [Zed](https://github.com/zed-industries/zed).
 
+## Debugging (Adobe ColdFusion)
+
+The extension registers a debug adapter, `CFML`, that runs `clif debug --dap` (a clif
+release that includes `clif debug`). It attaches to an Adobe ColdFusion server running
+the JDWP agent; it cannot launch a program, and it refuses Lucee, which has its own
+debugger.
+
+Start ColdFusion with `-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:5005`
+(in `cfusion/bin/jvm.config`), then add to `.zed/debug.json`:
+
+```json
+[
+  {
+    "label": "Attach to ColdFusion",
+    "adapter": "CFML",
+    "request": "attach",
+    "host": "localhost",
+    "port": 5005,
+    "pathMappings": [{ "remoteRoot": "/app", "localRoot": "$ZED_WORKTREE_ROOT" }]
+  }
+]
+```
+
+`remoteRoot` is the template root as the server sees it. Set `cfmlEngine` in `.clif.json`
+to `adobe` (or leave it unset); a project that declares `lucee` is refused. Breakpoints
+are set in `.cfm`, `.cfc` and `.cfs` buffers. JDWP lets whoever connects run code in the
+server: keep it on localhost or behind an SSH tunnel.
+
 ## Development
 
 ### Updating Grammars
