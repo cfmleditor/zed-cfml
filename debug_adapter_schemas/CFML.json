@@ -12,15 +12,13 @@
     },
     "host": {
       "type": "string",
-      "default": "localhost",
-      "description": "The host running ColdFusion's JDWP agent."
+            "description": "The host running ColdFusion's JDWP agent, or Lucee's debugger when cfmlEngine is lucee."
     },
     "port": {
       "type": "integer",
-      "default": 5005,
-      "minimum": 1,
+            "minimum": 1,
       "maximum": 65535,
-      "description": "The JDWP port (address=... in cfusion/bin/jvm.config)."
+      "description": "The JDWP port (default 5005), or Lucee's debugger port (LUCEE_DAP_PORT; default 10000) when cfmlEngine is lucee."
     },
     "pathMappings": {
       "type": "array",
@@ -45,7 +43,8 @@
     "cfmlEngine": {
       "type": "string",
       "enum": ["adobe", "lucee"],
-      "description": "Overrides cfmlEngine in .clif.json. Only Adobe ColdFusion can be debugged here; Lucee has its own debugger."
-    }
+      "description": "Overrides cfmlEngine in .clif.json. For lucee, clif proxies to Lucee's own Extension Debugger."
+    },
+    "secret": { "type": "string", "description": "Lucee only: the debugger's LUCEE_DAP_SECRET." }
   }
 }

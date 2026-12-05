@@ -164,9 +164,14 @@ impl zed::Extension for CfmlExtension {
             None => absolute(self.binary_path(None, worktree)?),
         };
 
+        let mut arguments = vec!["debug".to_string(), "--dap".to_string()];
+        if let Some(connect) = connect_arg(&config.config) {
+            arguments.extend(["--connect".to_string(), connect]);
+        }
+
         Ok(zed::DebugAdapterBinary {
             command: Some(command),
-            arguments: vec!["debug".to_string(), "--dap".to_string()],
+            arguments,
             envs: vec![],
             cwd: Some(worktree.root_path()),
             connection: None,
@@ -219,6 +224,24 @@ impl zed::Extension for CfmlExtension {
     }
 }
 
+/// `host:port` from the debug configuration, when it names either. clif uses it
+/// to reach Lucee's own debugger (it proxies that, for a project whose
+/// `cfmlEngine` is `lucee`) and ignores it for Adobe ColdFusion, whose attach
+/// request carries both.
+fn connect_arg(config: &str) -> Option<String> {
+    let v: zed::serde_json::Value = zed::serde_json::from_str(config).ok()?;
+    let host = v.get("host").and_then(|h| h.as_str());
+    let port = v.get("port").and_then(|p| p.as_u64());
+    if host.is_none() && port.is_none() {
+        return None;
+    }
+    Some(format!(
+        "{}:{}",
+        host.unwrap_or(""),
+        port.map(|p| p.to_string()).unwrap_or_default()
+    ))
+}
+
 /// A path relative to the extension's work directory, made absolute: the debug
 /// adapter is spawned from elsewhere, unlike the language server.
 fn absolute(path: String) -> String {
@@ -233,3 +256,23 @@ fn absolute(path: String) -> String {
 }
 
 zed::register_extension!(CfmlExtension);
+
+#[cfg(test)]
+mod tests {
+    use super::connect_arg;
+
+    #[test]
+    fn connect_arg_leaves_defaults_to_clif() {
+        assert_eq!(connect_arg(r#"{"request":"attach"}"#), None);
+        assert_eq!(connect_arg("not json"), None);
+        assert_eq!(
+            connect_arg(r#"{"host":"cf.test","port":10000}"#).as_deref(),
+            Some("cf.test:10000")
+        );
+        assert_eq!(connect_arg(r#"{"port":4000}"#).as_deref(), Some(":4000"));
+        assert_eq!(
+            connect_arg(r#"{"host":"cf.test"}"#).as_deref(),
+            Some("cf.test:")
+        );
+    }
+}
