@@ -248,7 +248,13 @@ fn connect_arg(config: &str) -> Option<String> {
         .get("host")
         .and_then(|h| h.as_str())
         .map(str::trim)
-        .filter(|h| !h.is_empty());
+        .filter(|h| !h.is_empty())
+        .or_else(|| {
+            v.get("hostName")
+                .and_then(|h| h.as_str())
+                .map(str::trim)
+                .filter(|h| !h.is_empty())
+        });
     let port = v
         .get("port")
         .and_then(|p| p.as_u64())
@@ -302,6 +308,10 @@ mod tests {
         assert_eq!(
             connect_arg(r#"{"host":"::1","port":10000}"#).as_deref(),
             Some("[::1]:10000")
+        );
+        assert_eq!(
+            connect_arg(r#"{"hostName":"lucee.local","port":10000}"#).as_deref(),
+            Some("lucee.local:10000")
         );
         assert_eq!(connect_arg(r#"{"port":70000}"#), None);
     }
