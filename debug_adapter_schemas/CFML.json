@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "CFML (Adobe ColdFusion)",
+  "description": "Attach to an Adobe ColdFusion server that runs the JDWP agent. Only attach is supported.",
+  "type": "object",
+  "required": ["request"],
+  "properties": {
+    "request": {
+      "type": "string",
+      "enum": ["attach"],
+      "description": "The server is already running, so only attach is supported."
+    },
+    "host": {
+      "type": "string",
+            "description": "The host running ColdFusion's JDWP agent, or Lucee's debugger when cfmlEngine is lucee."
+    },
+    "port": {
+      "type": "integer",
+            "minimum": 1,
+      "maximum": 65535,
+      "description": "The JDWP port (default 5005), or Lucee's debugger port (LUCEE_DAP_PORT; default 10000) when cfmlEngine is lucee."
+    },
+    "pathMappings": {
+      "type": "array",
+      "description": "Maps the server's template root to this machine's, so breakpoints and the source shown match.",
+      "items": {
+        "type": "object",
+        "required": ["remoteRoot", "localRoot"],
+        "properties": {
+          "remoteRoot": { "type": "string", "description": "The template root as the server knows it, e.g. /app inside a container." },
+          "localRoot": { "type": "string", "description": "The same root on this machine, e.g. $ZED_WORKTREE_ROOT." }
+        }
+      }
+    },
+    "sourceRoots": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Folders searched for a template by its trailing path when no mapping applies."
+    },
+    "suspendAll": { "type": "boolean", "default": false, "description": "Suspend the whole server on a stop, not only the request that hit the breakpoint." },
+    "javaFrames": { "type": "boolean", "default": false, "description": "Show the runtime's Java frames and let steps stop in them." },
+    "allThreads": { "type": "boolean", "default": false, "description": "List every server thread, not only the stopped ones." },
+    "cfmlEngine": {
+      "type": "string",
+      "enum": ["adobe", "lucee"],
+      "description": "Overrides cfmlEngine in .clif.json. For lucee, clif proxies to Lucee's own Extension Debugger."
+    },
+    "secret": { "type": "string", "description": "Lucee only: the debugger's LUCEE_DAP_SECRET." }
+  }
+}

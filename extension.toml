@@ -10,6 +10,9 @@ repository = "https://github.com/cfmleditor/zed-cfml"
 name = "clif"
 languages = ["CFML (Tag)", "CFML (Script)", "CFML (Query)"]
 
+[debug_adapters.CFML]
+# Schema: debug_adapter_schemas/CFML.json. The adapter is `clif debug --dap`.
+
 [grammars.cfml]
 repository = "https://github.com/cfmleditor/tree-sitter-cfml"
 rev = "eed57a84e07ed17d804aece79dea871dc74c345a"

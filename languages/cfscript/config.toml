@@ -2,6 +2,7 @@ name = "CFML (Script)"
 grammar = "cfscript"
 path_suffixes = ["cfs"]
 first_line_pattern = "^\\s*(/\\*|//|component|interface|abstract)"
+debuggers = ["CFML"]
 autoclose_before = ";:.,=}])>"
 line_comment = "//"
 block_comment = ["/* ", " */"]
