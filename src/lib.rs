@@ -275,8 +275,18 @@ fn connect_arg(config: &str) -> Option<String> {
 
 /// A path relative to the extension's work directory, made absolute: the debug
 /// adapter is spawned from elsewhere, unlike the language server.
+///
+/// Extensions compile to `wasm32-wasip1`, where `Path::is_absolute` only checks
+/// for a leading `/`, so we also recognize Windows drive-letter and UNC paths.
+fn is_absolute_path(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    path.starts_with('/')
+        || path.starts_with('\\')
+        || (bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':')
+}
+
 fn absolute(path: String) -> String {
-    if std::path::Path::new(&path).is_absolute() {
+    if is_absolute_path(&path) {
         return path;
     }
 
@@ -290,7 +300,7 @@ zed::register_extension!(CfmlExtension);
 
 #[cfg(test)]
 mod tests {
-    use super::{connect_arg, engine_arg};
+    use super::{absolute, connect_arg, engine_arg};
 
     #[test]
     fn connect_arg_leaves_defaults_to_clif() {
@@ -323,5 +333,18 @@ mod tests {
             engine_arg(r#"{"cfmlEngine":"lucee"}"#).as_deref(),
             Some("lucee")
         );
+    }
+
+    #[test]
+    fn absolute_preserves_windows_paths() {
+        assert_eq!(
+            absolute(r"C:\Users\me\bin\clif.exe".to_string()),
+            r"C:\Users\me\bin\clif.exe"
+        );
+        assert_eq!(
+            absolute(r"\\server\share\clif.exe".to_string()),
+            r"\\server\share\clif.exe"
+        );
+        assert_eq!(absolute("/usr/local/bin/clif".to_string()), "/usr/local/bin/clif");
     }
 }
