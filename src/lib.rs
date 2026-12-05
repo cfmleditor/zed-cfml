@@ -165,6 +165,9 @@ impl zed::Extension for CfmlExtension {
         };
 
         let mut arguments = vec!["debug".to_string(), "--dap".to_string()];
+        if let Some(engine) = engine_arg(&config.config) {
+            arguments.extend(["--engine".to_string(), engine]);
+        }
         if let Some(connect) = connect_arg(&config.config) {
             arguments.extend(["--connect".to_string(), connect]);
         }
@@ -224,20 +227,42 @@ impl zed::Extension for CfmlExtension {
     }
 }
 
+/// `cfmlEngine` override from the debug configuration, when set. Passing it as
+/// `--engine` lets `clif debug --dap` choose Adobe vs Lucee proxy at startup.
+fn engine_arg(config: &str) -> Option<String> {
+    let v: zed::serde_json::Value = zed::serde_json::from_str(config).ok()?;
+    let engine = v.get("cfmlEngine").and_then(|e| e.as_str())?.trim();
+    if engine.is_empty() {
+        return None;
+    }
+    Some(engine.to_string())
+}
+
 /// `host:port` from the debug configuration, when it names either. clif uses it
 /// to reach Lucee's own debugger (it proxies that, for a project whose
 /// `cfmlEngine` is `lucee`) and ignores it for Adobe ColdFusion, whose attach
 /// request carries both.
 fn connect_arg(config: &str) -> Option<String> {
     let v: zed::serde_json::Value = zed::serde_json::from_str(config).ok()?;
-    let host = v.get("host").and_then(|h| h.as_str());
-    let port = v.get("port").and_then(|p| p.as_u64());
+    let host = v
+        .get("host")
+        .and_then(|h| h.as_str())
+        .map(str::trim)
+        .filter(|h| !h.is_empty());
+    let port = v
+        .get("port")
+        .and_then(|p| p.as_u64())
+        .filter(|&p| (1..=65535).contains(&p));
     if host.is_none() && port.is_none() {
         return None;
     }
+    let formatted_host = match host {
+        Some(h) if h.contains(':') && !h.starts_with('[') => format!("[{h}]"),
+        Some(h) => h.to_string(),
+        None => String::new(),
+    };
     Some(format!(
-        "{}:{}",
-        host.unwrap_or(""),
+        "{formatted_host}:{}",
         port.map(|p| p.to_string()).unwrap_or_default()
     ))
 }
@@ -259,7 +284,7 @@ zed::register_extension!(CfmlExtension);
 
 #[cfg(test)]
 mod tests {
-    use super::connect_arg;
+    use super::{connect_arg, engine_arg};
 
     #[test]
     fn connect_arg_leaves_defaults_to_clif() {
@@ -273,6 +298,20 @@ mod tests {
         assert_eq!(
             connect_arg(r#"{"host":"cf.test"}"#).as_deref(),
             Some("cf.test:")
+        );
+        assert_eq!(
+            connect_arg(r#"{"host":"::1","port":10000}"#).as_deref(),
+            Some("[::1]:10000")
+        );
+        assert_eq!(connect_arg(r#"{"port":70000}"#), None);
+    }
+
+    #[test]
+    fn engine_arg_forwards_override() {
+        assert_eq!(engine_arg(r#"{"request":"attach"}"#), None);
+        assert_eq!(
+            engine_arg(r#"{"cfmlEngine":"lucee"}"#).as_deref(),
+            Some("lucee")
         );
     }
 }
