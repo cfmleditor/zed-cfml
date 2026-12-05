@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "CFML (Adobe ColdFusion)",
-  "description": "Attach to an Adobe ColdFusion server that runs the JDWP agent. Only attach is supported.",
+  "title": "CFML",
+  "description": "Attach to a running Adobe ColdFusion (JDWP) or Lucee (Extension Debugger) server. Only attach is supported.",
   "type": "object",
   "required": ["request"],
   "properties": {
@@ -12,11 +12,11 @@
     },
     "host": {
       "type": "string",
-            "description": "The host running ColdFusion's JDWP agent, or Lucee's debugger when cfmlEngine is lucee."
+      "description": "The host running ColdFusion's JDWP agent, or Lucee's debugger when cfmlEngine is lucee."
     },
     "port": {
       "type": "integer",
-            "minimum": 1,
+      "minimum": 1,
       "maximum": 65535,
       "description": "The JDWP port (default 5005), or Lucee's debugger port (LUCEE_DAP_PORT; default 10000) when cfmlEngine is lucee."
     },
