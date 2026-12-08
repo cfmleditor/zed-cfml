@@ -6,9 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.38]
+
 ### Added
 
-- A `CFML` debug adapter for Adobe ColdFusion: attach from `.zed/debug.json` (or the new-session form) to a server running the JDWP agent. It runs `clif debug --dap`, separate from the language server, and needs a clif release that includes `clif debug`. For a Lucee project (`cfmlEngine`: `lucee`) clif proxies to Lucee's own Extension Debugger.
+- A `CFML` debug adapter for Adobe ColdFusion and Lucee (7.1+): attach from `.zed/debug.json` (or the new-session form) via `clif debug --dap` (requires `clif` v0.9.0+). For Lucee projects (`cfmlEngine`: `lucee`), `clif` proxies to Lucee's Extension Debugger. Supports `host`/`hostName`, IPv6 bracketing, `--engine` override, and Windows WASI path resolution.
 
 ## [0.2.37]
 
