@@ -9,6 +9,9 @@ const LEGACY_SERVER_PATH: &str = "cfmleditor-lsp";
 const DEBUG_ADAPTER: &str = "CFML";
 const GITHUB_REPO: &str = "cfmleditor/clif";
 const LSP_VERSION: &str = "latest";
+/// The MCP server's id: the key under `[context_servers]` in extension.toml, and
+/// under `"context_servers"` in Zed's settings.
+const CONTEXT_SERVER: &str = "clif";
 
 struct CfmlExtension {
     cached_binary_path: Option<String>,
@@ -18,10 +21,12 @@ impl CfmlExtension {
     /// The clif binary: the cached copy, else one on PATH, else the release asset
     /// for this platform, downloaded. `language_server_id` is where the download's
     /// progress is shown; the debug adapter has no such place and passes `None`.
+    /// The MCP server has no worktree to look up PATH in, so it passes `None`
+    /// there too and uses the copy the language server found or downloaded.
     fn binary_path(
         &mut self,
         language_server_id: Option<&zed::LanguageServerId>,
-        worktree: &zed::Worktree,
+        worktree: Option<&zed::Worktree>,
     ) -> zed::Result<String> {
         if let Some(path) = &self.cached_binary_path
             && std::fs::metadata(path).is_ok_and(|m| m.is_file())
@@ -29,7 +34,7 @@ impl CfmlExtension {
             return Ok(path.clone());
         }
 
-        if let Some(path) = worktree.which(SERVER_PATH) {
+        if let Some(path) = worktree.and_then(|w| w.which(SERVER_PATH)) {
             return Ok(path);
         }
 
@@ -139,7 +144,7 @@ impl zed::Extension for CfmlExtension {
         worktree: &zed::Worktree,
     ) -> zed::Result<zed::Command> {
         Ok(zed::Command {
-            command: self.binary_path(Some(language_server_id), worktree)?,
+            command: self.binary_path(Some(language_server_id), Some(worktree))?,
             args: vec![],
             env: Default::default(),
         })
@@ -161,7 +166,7 @@ impl zed::Extension for CfmlExtension {
 
         let command = match user_provided_debug_adapter_path {
             Some(path) => path,
-            None => absolute(self.binary_path(None, worktree)?),
+            None => absolute(self.binary_path(None, Some(worktree))?),
         };
 
         let mut arguments = vec!["debug".to_string(), "--dap".to_string()];
@@ -183,6 +188,58 @@ impl zed::Extension for CfmlExtension {
                 request: zed::StartDebuggingRequestArgumentsRequest::Attach,
             },
         })
+    }
+
+    /// `clif mcp`: the workspace served to Zed's agent over the Model Context
+    /// Protocol. Zed starts it in the project's directory, which `clif mcp`
+    /// takes as its root, so it needs no path of its own.
+    fn context_server_command(
+        &mut self,
+        context_server_id: &zed::ContextServerId,
+        project: &zed::Project,
+    ) -> zed::Result<zed::Command> {
+        if context_server_id.as_ref() != CONTEXT_SERVER {
+            return Err(format!("unknown context server {context_server_id:?}"));
+        }
+
+        let settings =
+            zed::settings::ContextServerSettings::for_project(CONTEXT_SERVER, project).ok();
+        let command = settings.as_ref().and_then(|s| s.command.as_ref());
+
+        let path = match command.and_then(|c| c.path.clone()) {
+            Some(path) => path,
+            None => self.binary_path(None, None)?,
+        };
+
+        let args = match command.and_then(|c| c.arguments.clone()) {
+            Some(args) => args,
+            None => mcp_args(settings.as_ref().and_then(|s| s.settings.as_ref())),
+        };
+
+        Ok(zed::Command {
+            command: path,
+            args,
+            env: command
+                .and_then(|c| c.env.clone())
+                .map(|env| env.into_iter().collect())
+                .unwrap_or_default(),
+        })
+    }
+
+    fn context_server_configuration(
+        &mut self,
+        context_server_id: &zed::ContextServerId,
+        _project: &zed::Project,
+    ) -> zed::Result<Option<zed::ContextServerConfiguration>> {
+        if context_server_id.as_ref() != CONTEXT_SERVER {
+            return Ok(None);
+        }
+
+        Ok(Some(zed::ContextServerConfiguration {
+            installation_instructions: MCP_INSTRUCTIONS.to_string(),
+            settings_schema: MCP_SETTINGS_SCHEMA.to_string(),
+            default_settings: MCP_DEFAULT_SETTINGS.to_string(),
+        }))
     }
 
     /// Always an attach: the ColdFusion server is already running.
@@ -225,6 +282,67 @@ impl zed::Extension for CfmlExtension {
             ),
         }
     }
+}
+
+const MCP_INSTRUCTIONS: &str = "Serves this CFML workspace to the agent: unresolved calls, \
+references, call explanations, outlines, type hierarchies, CFML documentation, structure \
+and format checks, and routes, read from the source on disk. It runs `clif mcp` in the \
+project's directory, with the clif the language server uses. `lint` offers CFLint's \
+findings; `debug` lets the agent step-debug a running server, which can change its state: \
+turn it on only for a server you may debug. `db` adds the code map's tools, from a map built \
+by `clif graph --db`.";
+
+const MCP_SETTINGS_SCHEMA: &str = r#"{
+  "type": "object",
+  "properties": {
+    "lint": { "type": "boolean", "description": "Offer the lint tool (CFLint's findings)." },
+    "debug": { "type": "boolean", "description": "Offer the debug tool: step-debug a running ColdFusion or Lucee server." },
+    "db": { "type": "string", "description": "A code map built by `clif graph --db`, relative to the project, for the map tools." },
+    "watch": { "type": "boolean", "description": "Keep the code map in step with the files on disk (needs db)." },
+    "tools": { "type": "string", "description": "Comma-separated tools to offer, or \"slim\"; all when unset." },
+    "daemon": { "type": "boolean", "description": "Share the language server's index, unsaved edits included, when it runs as a daemon (a .clif.json with workspaceName). Default true." }
+  },
+  "additionalProperties": false
+}"#;
+
+const MCP_DEFAULT_SETTINGS: &str = r#"{
+  "lint": false,
+  "debug": false,
+  "daemon": true
+}"#;
+
+/// The `clif mcp` arguments for the context server's settings.
+fn mcp_args(settings: Option<&zed::serde_json::Value>) -> Vec<String> {
+    let flag = |key: &str| settings.and_then(|s| s.get(key)).and_then(|v| v.as_bool());
+    let text = |key: &str| {
+        settings
+            .and_then(|s| s.get(key))
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(str::to_string)
+    };
+
+    let mut args = vec!["mcp".to_string()];
+    if flag("daemon").unwrap_or(true) {
+        args.push("--daemon".to_string());
+    }
+    if flag("lint") == Some(true) {
+        args.push("--allow-lint".to_string());
+    }
+    if flag("debug") == Some(true) {
+        args.push("--allow-debug".to_string());
+    }
+    if let Some(db) = text("db") {
+        args.extend(["--db".to_string(), db]);
+        if flag("watch") == Some(true) {
+            args.push("--watch".to_string());
+        }
+    }
+    if let Some(tools) = text("tools") {
+        args.extend(["--tools".to_string(), tools]);
+    }
+    args
 }
 
 /// `cfmlEngine` override from the debug configuration, when set. Passing it as
@@ -300,7 +418,9 @@ zed::register_extension!(CfmlExtension);
 
 #[cfg(test)]
 mod tests {
-    use super::{absolute, connect_arg, engine_arg};
+    use super::{
+        MCP_DEFAULT_SETTINGS, MCP_SETTINGS_SCHEMA, absolute, connect_arg, engine_arg, mcp_args, zed,
+    };
 
     #[test]
     fn connect_arg_leaves_defaults_to_clif() {
@@ -327,6 +447,56 @@ mod tests {
     }
 
     #[test]
+    fn mcp_args_default_to_the_daemon_and_no_lint_or_debug() {
+        assert_eq!(mcp_args(None), vec!["mcp", "--daemon"]);
+        let defaults: zed::serde_json::Value =
+            zed::serde_json::from_str(MCP_DEFAULT_SETTINGS).unwrap();
+        assert_eq!(mcp_args(Some(&defaults)), vec!["mcp", "--daemon"]);
+    }
+
+    #[test]
+    fn mcp_args_follow_the_settings() {
+        let settings = zed::serde_json::json!({
+            "lint": true, "debug": true, "daemon": false,
+            "db": " .clif/codemap.db ", "watch": true, "tools": "slim"
+        });
+        assert_eq!(
+            mcp_args(Some(&settings)),
+            vec![
+                "mcp",
+                "--allow-lint",
+                "--allow-debug",
+                "--db",
+                ".clif/codemap.db",
+                "--watch",
+                "--tools",
+                "slim"
+            ]
+        );
+    }
+
+    #[test]
+    fn mcp_watch_needs_a_db() {
+        let settings = zed::serde_json::json!({ "watch": true, "db": "" });
+        assert_eq!(mcp_args(Some(&settings)), vec!["mcp", "--daemon"]);
+    }
+
+    #[test]
+    fn mcp_settings_schema_and_defaults_parse() {
+        let schema: zed::serde_json::Value =
+            zed::serde_json::from_str(MCP_SETTINGS_SCHEMA).unwrap();
+        let defaults: zed::serde_json::Value =
+            zed::serde_json::from_str(MCP_DEFAULT_SETTINGS).unwrap();
+        let props = schema["properties"].as_object().unwrap();
+        for key in defaults.as_object().unwrap().keys() {
+            assert!(
+                props.contains_key(key),
+                "default {key} is not in the schema"
+            );
+        }
+    }
+
+    #[test]
     fn engine_arg_forwards_override() {
         assert_eq!(engine_arg(r#"{"request":"attach"}"#), None);
         assert_eq!(
@@ -345,6 +515,9 @@ mod tests {
             absolute(r"\\server\share\clif.exe".to_string()),
             r"\\server\share\clif.exe"
         );
-        assert_eq!(absolute("/usr/local/bin/clif".to_string()), "/usr/local/bin/clif");
+        assert_eq!(
+            absolute("/usr/local/bin/clif".to_string()),
+            "/usr/local/bin/clif"
+        );
     }
 }
