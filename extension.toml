@@ -10,6 +10,9 @@ repository = "https://github.com/cfmleditor/zed-cfml"
 name = "clif"
 languages = ["CFML (Tag)", "CFML (Script)", "CFML (Query)"]
 
+[context_servers.clif]
+# `clif mcp`, run in the project's directory; settings under "context_servers"."clif".
+
 [debug_adapters.CFML]
 # Schema: debug_adapter_schemas/CFML.json. The adapter is `clif debug --dap`.
 
