@@ -36,7 +36,7 @@ arguments, instead.
 
 clif's commands are reached two ways. Code actions (`cmd-.`) offer them where they apply,
 with the server's views (show index entry, mappings and resolvers, server status, reindex,
-code map) as `source` actions. With a clif release after 0.9.5, `lsp command selector: toggle` (Zed 1.21+) runs
+code map) as `source` actions. With clif 0.9.7 or later, `lsp command selector: toggle` (Zed 1.21+) runs
 them too: a command that works on a document, such as `clif.explainCall`,
 `clif.showFileIndex` or `clif.goToMatchingTag`, takes the document and line the cursor is in.
 
