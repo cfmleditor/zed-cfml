@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.2.39]
+
 ### Added
 
 - A `clif` context server for Zed's agent: `clif mcp`, run in the project's directory with the clif the language server uses, serving unresolved calls, references, call explanations, outlines, type hierarchies, CFML documentation, structure and format checks, and routes. Settings under `context_servers.clif.settings`: `lint`, `debug`, `db`, `watch`, `tools` and `daemon` (on by default, sharing the language server's index).
